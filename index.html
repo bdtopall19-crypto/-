@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>মোরশেদ পরানপুর GAMES</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1020;--panel:#151d31;--gold:#f5c451;--muted:#aab4c8}
+    *{box-sizing:border-box}body{margin:0;background:linear-gradient(150deg,#111827,#080b14);color:#f8fafc;font-family:system-ui,"Noto Sans Bengali",sans-serif}
+    header{padding:28px 16px;text-align:center;background:radial-gradient(ellipse at top,#463514 0,transparent 65%)}
+    h1{color:var(--gold);margin:0 0 8px;font-size:clamp(26px,6vw,42px)}header p{color:var(--muted);margin:0}
+    main{max-width:1100px;margin:auto;padding:16px}.panel{background:var(--panel);border:1px solid #29344d;border-radius:16px;padding:16px;margin:14px 0}
+    input,button{font:inherit;border-radius:10px;padding:11px 13px;border:1px solid #3a4660}input{background:#0b1222;color:white;min-width:0}
+    button{background:var(--gold);color:#201707;font-weight:700;cursor:pointer;border:0}button.secondary{background:#29344d;color:white}
+    .auth{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:9px}.status{color:var(--muted);font-size:14px;margin-top:9px}
+    .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}.toolbar input{flex:1;min-width:180px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:16px}
+    .game{background:#1c2740;border:1px solid #34415d;border-radius:14px;padding:14px;min-height:125px}
+    .game h3{margin:0 0 8px;color:#fff;font-size:17px}.game p{margin:0;color:var(--muted);font-size:13px;min-height:36px}
+    .price{color:var(--gold);font-weight:700;margin-top:10px}.notice{color:var(--muted);font-size:13px;line-height:1.6}
+    footer{text-align:center;color:#8490a7;padding:24px;font-size:13px}
+  </style>
+</head>
+<body>
+<header>
+  <h1>মোরশেদ পরানপুর GAMES</h1>
+  <p>এক জায়গায় ১০০টি গেমের সংগ্রহ</p>
+</header>
+<main>
+  <section class="panel">
+    <h2>অ্যাকাউন্ট</h2>
+    <div class="auth">
+      <input id="email" type="email" placeholder="ইমেইল" autocomplete="email">
+      <input id="password" type="password" placeholder="পাসওয়ার্ড" autocomplete="current-password">
+      <button id="signup">নতুন অ্যাকাউন্ট</button>
+      <button id="login" class="secondary">লগইন</button>
+      <button id="logout" class="secondary">লগআউট</button>
+    </div>
+    <div id="authStatus" class="status">অ্যাকাউন্টের অবস্থা দেখা হচ্ছে…</div>
+  </section>
+
+  <section class="panel">
+    <div class="toolbar">
+      <div><h2 style="margin:0">গেম লাইব্রেরি</h2><div id="count" class="status">গেম লোড হচ্ছে…</div></div>
+      <input id="search" placeholder="গেম খুঁজুন…">
+      <button id="refresh" class="secondary">রিফ্রেশ</button>
+    </div>
+    <div id="games" class="grid"></div>
+    <div id="gameStatus" class="status"></div>
+  </section>
+  <p class="notice">নোট: এখানে Supabase থেকে গেমের তালিকা দেখানো হয়। তালিকায় নাম থাকা মানেই গেমটি খেলার কোড/লিংক প্রস্তুত—এমন নয়। পেমেন্ট, ক্রেডিট যোগ বা উত্তোলনের কোনো ব্যবস্থা এই প্রাথমিক সংস্করণে চালু নেই।</p>
+</main>
+<footer>© <span id="year"></span> মোরশেদ পরানপুর GAMES</footer>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+// Supabase project settings
+const SUPABASE_URL = 'https://oppcjtlqkcnwudzbpqpg.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9wcGNqdGxxa2Nud3VkemJwcXBnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNjA0NjYsImV4cCI6MjExMTYzNjQ2Nn0.7pXeJMqDz50ak_h7vrmr2F_5EukCu9pwMux740tIxqo';
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const $ = id => document.getElementById(id);
+let allGames = [];
+
+function setAuthStatus(message){ $('authStatus').textContent = message; }
+async function updateSession(){
+  const {data:{session}} = await supabase.auth.getSession();
+  setAuthStatus(session ? `লগইন করা আছে: ${session.user.email}` : 'এখনো লগইন করা হয়নি।');
+}
+$('signup').onclick = async () => {
+  const email=$('email').value.trim(), password=$('password').value;
+  if(!email || password.length<6){setAuthStatus('ইমেইল দিন এবং কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন।');return;}
+  const {error}=await supabase.auth.signUp({email,password});
+  setAuthStatus(error ? error.message : 'অ্যাকাউন্ট তৈরি হয়েছে। ইমেইল ভেরিফিকেশন চাইলে ইনবক্স দেখুন।');
+};
+$('login').onclick = async () => {
+  const {error}=await supabase.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
+  setAuthStatus(error ? error.message : 'লগইন সফল।'); await updateSession();
+};
+$('logout').onclick = async () => {const {error}=await supabase.auth.signOut();setAuthStatus(error?error.message:'লগআউট হয়েছে।');};
+supabase.auth.onAuthStateChange(()=>updateSession());
+
+function renderGames(){
+  const q=$('search').value.trim().toLowerCase();
+  const filtered=allGames.filter(g=>(g.title||'').toLowerCase().includes(q)||(g.description||'').toLowerCase().includes(q));
+  $('count').textContent=`মোট ${allGames.length}টি গেম · দেখানো হচ্ছে ${filtered.length}টি`;
+  $('games').replaceChildren();
+  for(const game of filtered){
+    const card=document.createElement('article'); card.className='game';
+    const title=document.createElement('h3'); title.textContent=game.title;
+    const desc=document.createElement('p'); desc.textContent=game.description||'গেমের বিবরণ নেই';
+    const price=document.createElement('div'); price.className='price'; price.textContent=`৳${Number(game.price||1).toFixed(0)}`;
+    card.append(title,desc,price); $('games').append(card);
+  }
+  if(!filtered.length){$('games').textContent='কোনো গেম পাওয়া যায়নি।';}
+}
+async function loadGames(){
+  $('gameStatus').textContent='Supabase থেকে গেম আনা হচ্ছে…';
+  const {data,error}=await supabase.from('games').select('id,title,slug,description,price,is_active').eq('is_active',true).order('title');
+  if(error){$('gameStatus').textContent='গেম লোড হয়নি: '+error.message;return;}
+  allGames=data||[];renderGames();$('gameStatus').textContent=allGames.length?'গেমের তালিকা সফলভাবে লোড হয়েছে।':'কোনো সক্রিয় গেম পাওয়া যায়নি।';
+}
+$('search').addEventListener('input',renderGames);
+$('refresh').onclick=loadGames;
+$('year').textContent=new Date().getFullYear();
+updateSession();loadGames();
+</script>
+</body>
+</html>
